@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Таблетки</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#121212; color:#eee; margin:0; padding:16px; }
+  h1 { font-size:20px; }
+  input, button { font-size:16px; padding:10px; border-radius:8px; border:none; }
+  input { width:100%; box-sizing:border-box; margin-bottom:8px; background:#222; color:#eee; }
+  button { background:#3b82f6; color:#fff; cursor:pointer; width:100%; }
+  ul { list-style:none; padding:0; margin-top:12px; }
+  li { background:#1e1e1e; margin-bottom:8px; padding:10px; border-radius:8px;
+       display:flex; justify-content:space-between; align-items:center; }
+  .del { background:#ef4444; width:auto; padding:6px 10px; font-size:14px; }
+</style>
+</head>
+<body>
+<h1>💊 Напоминалка</h1>
+<input id="name" placeholder="Название (Витамин D)">
+<input id="time" type="time">
+<button onclick="add()">Добавить</button>
+<ul id="list"></ul>
+<div id="status" style="font-size:13px;color:#888;margin-top:10px;"></div>
+
+<script>
+let meds = JSON.parse(localStorage.getItem('meds') || '[]');
+function save() { localStorage.setItem('meds', JSON.stringify(meds)); render(); }
+function add() {
+  const name = document.getElementById('name').value.trim();
+  const time = document.getElementById('time').value;
+  if (!name || !time) return alert('Впиши название и время');
+  meds.push({ id: Date.now(), name, time, doneOn: null });
+  document.getElementById('name').value = '';
+  document.getElementById('time').value = '';
+  save();
+  if ('Notification' in window && Notification.permission === 'default')
+    Notification.requestPermission();
+}
+function del(id) { meds = meds.filter(m => m.id !== id); save(); }
+function render() {
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  meds.sort((a,b) => a.time.localeCompare(b.time));
+  meds.forEach(m => {
+    const li = document.createElement('li');
+    li.innerHTML = `<div><b style="color:#60a5fa">${m.time}</b> — ${m.name}</div>`;
+    const b = document.createElement('button');
+    b.textContent = '✕'; b.className = 'del'; b.onclick = () => del(m.id);
+    li.appendChild(b); list.appendChild(li);
+  });
+}
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+}
+function check() {
+  const now = new Date();
+  const cur = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+  const today = todayStr();
+  meds.forEach(m => {
+    if (m.time === cur && m.doneOn !== today) {
+      m.doneOn = today; save();
+      const msg = '💊 Пора выпить: ' + m.name;
+      document.getElementById('status').textContent = msg;
+      if ('Notification' in window && Notification.permission === 'granted')
+        new Notification('Напоминалка', { body: msg });
+      else alert(msg);
+    }
+  });
+}
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.value = 0.2;
+    o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 400);
+  } catch(e) {}
+}
+setInterval(check, 15000);
+render();
+document.getElementById('status').textContent = 'Держи вкладку открытой в Chrome — тогда напоминает.';
+</script>
+</body>
+</html>
